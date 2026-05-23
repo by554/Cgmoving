@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>宇宙与地质 · 交互探索</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{height:100%;overflow:hidden;background:#000}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#333;border-radius:2px}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.6;transform:scale(.97)}}
+@keyframes orbit{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+@keyframes flyIn{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
+@keyframes glow{0%,100%{box-shadow:0 0 20px var(--gc)}50%{box-shadow:0 0 50px var(--gc),0 0 100px var(--gc)}}
+.cinzel{font-family:'Cinzel',serif}
+.noto{font-family:'Noto Sans SC',sans-serif}
+.btn{cursor:pointer;border:none;outline:none;font-family:'Cinzel',serif;letter-spacing:.12em;transition:all .25s}
+.btn:hover{filter:brightness(1.2)}
+.btn:active{transform:scale(.97)}
+</style>
+</head>
+<body><div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef,useCallback,useMemo}=React;
+
+/* ══════════════ DATA ══════════════ */
+const GALAXIES=[
+  {id:'milky',name:'银河系',x:.52,y:.48,r:88,arms:4,color:'#a5b4fc',rot:.0008,info:'我们的家园，拥有2000-4000亿颗恒星，直径约10万光年'},
+  {id:'andromeda',name:'仙女座星系',x:.18,y:.28,r:72,arms:2,color:'#fcd34d',rot:.0005,info:'距地球约254万光年，是本星系群中最大的星系'},
+  {id:'triangulum',name:'三角座星系',x:.78,y:.22,r:48,arms:3,color:'#34d399',rot:.001,info:'本星系群第三大成员，距地球约300万光年'},
+  {id:'pinwheel',name:'风车星系',x:.14,y:.68,r:56,arms:5,color:'#60a5fa',rot:.0006,info:'M101，几乎正面朝向地球，直径达17万光年'},
+  {id:'lmc',name:'大麦哲伦云',x:.78,y:.72,r:36,arms:0,color:'#fb923c',rot:.0003,info:'银河系的不规则伴星系，距地球约16万光年'},
+  {id:'sombrero',name:'草帽星系',x:.42,y:.78,r:42,arms:2,color:'#f472b6',rot:.0007,info:'M104，有巨大尘埃盘，中心有超大质量黑洞'},
+];
+
+const PLANETS=[
+  {name:'水星',r:3.5,orbit:58,speed:.047,color:'#9ca3af',ringColor:null,facts:{距日:'5791万km',周期:'88天',卫星:'0',表面温度:'-180~430°C',特点:'昼夜温差最大，无大气层'}},
+  {name:'金星',r:6,orbit:90,speed:.018,color:'#fde68a',ringColor:null,facts:{距日:'1.082亿km',周期:'225天',卫星:'0',表面温度:'462°C',特点:'最热行星，自转方向相反'}},
+  {name:'地球',r:6.5,orbit:128,speed:.01,color:'#3b82f6',ringColor:null,isEarth:true,facts:{距日:'1.496亿km',周期:'365天',卫星:'1',表面温度:'-89~58°C',特点:'唯一已知存在生命的行星'}},
+  {name:'火星',r:4.5,orbit:170,speed:.008,color:'#ef4444',ringColor:null,facts:{距日:'2.279亿km',周期:'687天',卫星:'2',表面温度:'-87~-5°C',特点:'拥有太阳系最高山——奥林匹斯山'}},
+  {name:'木星',r:21,orbit:245,speed:.003,color:'#f97316',ringColor:null,facts:{距日:'7.783亿km',周期:'12年',卫星:'95',表面温度:'-108°C',特点:'最大行星，大红斑持续300年'}},
+  {name:'土星',r:18,orbit:320,speed:.002,color:'#eab308',ringColor:'#fcd34d80',facts:{距日:'14.27亿km',周期:'29年',卫星:'146',表面温度:'-139°C',特点:'光环由冰块和岩石碎片构成'}},
+  {name:'天王星',r:11,orbit:385,speed:.001,color:'#22d3ee',ringColor:null,facts:{距日:'28.71亿km',周期:'84年',卫星:'27',表面温度:'-197°C',特点:'自转轴倾斜98°，几乎"躺着"公转'}},
+  {name:'海王星',r:10,orbit:440,speed:.0006,color:'#818cf8',ringColor:null,facts:{距日:'44.95亿km',周期:'165年',卫星:'16',表面温度:'-201°C',特点:'风速可达2100km/h，太阳系最强风暴'}},
+];
+
+const MW_SPOTS=[
+  {id:'center',name:'银河系中心',x:0,y:0,r:28,color:'#fef3c7',desc:'超大质量黑洞人马座A*，质量约为太阳的400万倍，周围布满密集的恒星和气体云。'},
+  {id:'orion',name:'猎户旋臂',x:110,y:-25,r:16,color:'#60a5fa',desc:'太阳系所在的旋臂，一条较小的次要旋臂，距银河中心约2.6万光年。',youAreHere:true},
+  {id:'perseus',name:'英仙臂',x:168,y:-125,r:14,color:'#a78bfa',desc:'银河系主旋臂之一，含有大量年轻恒星和活跃的恒星形成区域。'},
+  {id:'sagittarius',name:'人马臂',x:25,y:115,r:13,color:'#34d399',desc:'内侧旋臂，恒星形成活跃，包含著名的礁湖星云和三叶星云。'},
+  {id:'cygnus',name:'天鹅臂',x:-135,y:75,r:13,color:'#fb923c',desc:'外侧旋臂，是目前已知银河系最外围的主要旋臂结构之一。'},
+  {id:'solar',name:'探索太阳系 →',x:145,y:8,r:10,color:'#fcd34d',desc:'点击进入太阳系！',isSolar:true},
+];
+
+const GEO=[
+  {name:'大气层',depth:'0–1000 km',temp:'-90 ~ +60°C',comp:'N₂ 78%、O₂ 21%、Ar 1%',color:'#bfdbfe',border:'#93c5fd',
+   desc:'地球的天然保护层，由五个圈层组成：对流层（天气发生地）、平流层（臭氧层）、中间层、热成层、散逸层。大气层阻挡紫外线和宇宙射线，调节地表温度，是生命的守护神。',emoji:'🌤️'},
+  {name:'地壳',depth:'0–70 km',temp:'0 ~ 900°C',comp:'O 46%、Si 28%、Al 8%',color:'#a16207',border:'#ca8a04',
+   desc:'地球固体外壳，分为大陆地壳（30-70km厚，主要为花岗岩）和大洋地壳（5-10km厚，主要为玄武岩）。地壳是人类生存的基础，所有矿产资源均来自这一层。',emoji:'🏔️'},
+  {name:'上地幔',depth:'70–670 km',temp:'500 ~ 1500°C',comp:'橄榄石、辉石、石榴石',color:'#c2410c',border:'#ea580c',
+   desc:'包含软流圈（约100-350km），物质呈半熔融塑性状态，是板块构造运动的驱动层。岩浆的主要发源地——火山喷出的熔岩大多来自软流圈。',emoji:'🌋'},
+  {name:'下地幔',depth:'670–2900 km',temp:'1500 ~ 2900°C',comp:'布里奇曼石、方铁镁矿',color:'#7c2d12',border:'#9a3412',
+   desc:'占地球体积约56%，是最大的地球圈层。物质在极高压力（135万-136万大气压）下保持固态，但极其缓慢的对流运动（每年数厘米）驱动着上方板块的漂移。',emoji:'🔴'},
+  {name:'外核',depth:'2900–5150 km',temp:'3000 ~ 5000°C',comp:'液态铁 80%、镍、轻元素',color:'#dc2626',border:'#ef4444',
+   desc:'液态导电铁镍合金的旋转流动产生地球磁场（地磁发电机效应）。磁场将太阳风偏转，保护地球大气层不被剥蚀——它是地球生命得以存在的隐形屏障。',emoji:'⚡'},
+  {name:'内核',depth:'5150–6371 km',temp:'5000 ~ 6000°C',comp:'固态铁 85%、镍 5%',color:'#f59e0b',border:'#fbbf24',
+   desc:'虽温度高达6000°C（与太阳表面相当），却因极大压力（约360万大气压）保持固态。内核以略快于地球自转的速度旋转，每年相对地幔超前旋转约0.3-0.5度。',emoji:'🟡'},
+];
+
+// Scatter positions for exploded earth (relative to center, in px)
+const SCATTER=[
+  {tx:-310,ty:-190,rx:-18},{tx:310,ty:-190,rx:18},
+  {tx:-340,ty:30,rx:-10},{tx:340,ty:30,rx:10},
+  {tx:-200,ty:200,rx:-12},{tx:200,ty:200,rx:12},
+];
+
+/* ══════════════ UTILITY ══════════════ */
+function makeStars(n){
+  return Array.from({length:n},(_,i)=>({
+    x:Math.random(),y:Math.random(),
+    s:Math.random()*1.8+.2,b:Math.random()*.7+.3,
+    tw:Math.random()*Math.PI*2,ts:Math.random()*.025+.008,
+  }));
+}
+function makeGalaxyPts(def){
+  const{arms,r,id}=def;const pts=[];
+  const sr=s=>{const x=Math.sin(s*9301+49297)*233280;return x-Math.floor(x);};
+  if(!arms){
+    for(let i=0;i<280;i++){const a=sr(id.charCodeAt(0)+i)*Math.PI*2,rv=Math.pow(sr(i*3),.5)*r;
+      pts.push({x:Math.cos(a)*rv,y:Math.sin(a)*rv*.65,s:sr(i*7)*1.5+.3,b:sr(i*11)*.65+.35});}
+  }else{
+    for(let i=0;i<360;i++){const arm=i%arms,t=sr(i*13)*.15+(i/360)*.85;
+      const a=(arm/arms)*Math.PI*2+t*Math.PI*3.6,rv=Math.pow(t,.58)*r;
+      const sc=(sr(i*17)-.5)*Math.max(3,rv*.24);
+      pts.push({x:Math.cos(a)*rv+Math.cos(a+1.57)*sc,y:Math.sin(a)*rv+Math.sin(a+1.57)*sc,s:sr(i*19)*1.8+.2,b:sr(i*23)*.6+.4});}
+    for(let i=0;i<100;i++){const a=sr(i*29)*Math.PI*2,rv=Math.pow(sr(i*31),2)*r*.32;
+      pts.push({x:Math.cos(a)*rv,y:Math.sin(a)*rv,s:sr(i*37)*2+.5,b:sr(i*41)*.5+.5});}
+  }
+  return pts;
+}
+function h2r(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+
+/* ══════════════ CANVAS UNIVERSE ══════════════ */
+function useUniverseCanvas(scene,onGalaxyClick,onPlanetClick){
+  const ref=useRef(null);
+  const state=useRef({scene,hov:null,planetAngles:PLANETS.map(()=>Math.random()*Math.PI*2)});
+  const galaxyPts=useMemo(()=>GALAXIES.map(g=>({...g,pts:makeGalaxyPts(g),rot:Math.random()*Math.PI*2,gp:Math.random()*Math.PI*2})),[]);
+  const bgStars=useMemo(()=>makeStars(280),[]);
+  const raf=useRef(null);
+
+  useEffect(()=>{state.current.scene=scene;},[scene]);
+
+  useEffect(()=>{
+    const canvas=ref.current;if(!canvas)return;
+    const ctx=canvas.getContext('2d');
+    let W=0,H=0;
+    function resize(){
+      const dpr=window.devicePixelRatio||1;
+      W=canvas.offsetWidth;H=canvas.offsetHeight;
+      canvas.width=W*dpr;canvas.height=H*dpr;
+      ctx.scale(dpr,dpr);
+    }
+    resize();window.addEventListener('resize',resize);
+
+    function drawBg(t){
+      bgStars.forEach(s=>{
+        const a=s.b*(0.45+Math.sin(t*s.ts+s.tw)*0.35);
+        ctx.fillStyle=`rgba(255,255,255,${a})`;
+        ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.s,0,Math.PI*2);ctx.fill();
+      });
+    }
+
+    function drawGalaxy(g,hov,t){
+      ctx.save();ctx.translate(g.x*W,g.y*H);ctx.rotate(g.rot);
+      const pulse=1+Math.sin(t*.4+g.gp)*.1;
+      const[rr,rg,rb]=h2r(g.color);
+      const grd=ctx.createRadialGradient(0,0,0,0,0,g.r*.45*pulse);
+      grd.addColorStop(0,`rgba(${rr},${rg},${rb},0.95)`);
+      grd.addColorStop(.35,`rgba(${rr},${rg},${rb},0.55)`);
+      grd.addColorStop(1,`rgba(${rr},${rg},${rb},0)`);
+      ctx.fillStyle=grd;ctx.beginPath();ctx.arc(0,0,g.r*.5*pulse,0,Math.PI*2);ctx.fill();
+      g.pts.forEach(p=>{
+        ctx.fillStyle=`rgba(${rr},${rg},${rb},${p.b*(hov?1:.8)})`;
+        ctx.beginPath();ctx.arc(p.x,p.y,p.s*(hov?1.25:1),0,Math.PI*2);ctx.fill();
+      });
+      if(hov){
+        ctx.strokeStyle=`rgba(${rr},${rg},${rb},.35)`;ctx.lineWidth=1.5;
+        ctx.setLineDash([6,5]);ctx.beginPath();ctx.arc(0,0,g.r*1.35,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+        ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='bold 13px Cinzel,serif';ctx.textAlign='center';
+        ctx.fillText(g.name,0,g.r*1.55);
+        ctx.font='11px Noto Sans SC,sans-serif';ctx.fillStyle='rgba(255,255,255,.55)';
+        ctx.fillText('点击进入',0,g.r*1.72);
+      }
+      ctx.restore();
+    }
+
+    function drawMilkyWay(t){
+      const cx=W/2,cy=H/2;
+      ctx.save();ctx.translate(cx,cy);ctx.rotate(t*0.00012);
+      const sc=Math.min(W,H)/640;ctx.scale(sc,sc);
+      const armC=[h2r('#a5b4fc'),h2r('#c4b5fd'),h2r('#93c5fd'),h2r('#6ee7b7')];
+      for(let arm=0;arm<4;arm++){
+        for(let i=0;i<450;i++){
+          const tv=i/450,angle=(arm/4)*Math.PI*2+tv*Math.PI*3.6;
+          const rv=Math.pow(tv,.52)*260,sc2=(Math.random()-.5)*18;
+          const x=Math.cos(angle)*rv+Math.cos(angle+1.57)*sc2;
+          const y=Math.sin(angle)*rv*.62+Math.sin(angle+1.57)*sc2*.62;
+          const a=(1-tv)*.55;const[r,g,b]=armC[arm%4];
+          ctx.fillStyle=`rgba(${r},${g},${b},${a})`;
+          ctx.beginPath();ctx.arc(x,y,Math.random()*1.6+.2,0,Math.PI*2);ctx.fill();
+        }
+      }
+      const grd=ctx.createRadialGradient(0,0,0,0,0,65);
+      grd.addColorStop(0,'rgba(255,240,200,.95)');grd.addColorStop(.4,'rgba(255,200,120,.5)');grd.addColorStop(1,'rgba(255,180,80,0)');
+      ctx.fillStyle=grd;ctx.beginPath();ctx.arc(0,0,80,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSolar(t){
+      const cx=W/2,cy=H/2;
+      const sc=Math.min(W,H)/960;
+      ctx.fillStyle='#020817';ctx.fillRect(0,0,W,H);
+      drawBg(t);
+      // Sun
+      const sg=ctx.createRadialGradient(cx,cy,0,cx,cy,32);
+      sg.addColorStop(0,'#fffde7');sg.addColorStop(.3,'#ffd54f');sg.addColorStop(.7,'#ff8f00');sg.addColorStop(1,'rgba(255,111,0,0)');
+      ctx.fillStyle=sg;ctx.beginPath();ctx.arc(cx,cy,32,0,Math.PI*2);ctx.fill();
+      const sg2=ctx.createRadialGradient(cx,cy,28,cx,cy,65);
+      sg2.addColorStop(0,'rgba(255,200,50,.25)');sg2.addColorStop(1,'rgba(255,150,0,0)');
+      ctx.fillStyle=sg2;ctx.beginPath();ctx.arc(cx,cy,65,0,Math.PI*2);ctx.fill();
+      // Planets
+      state.current.planetAngles=state.current.planetAngles.map((a,i)=>a+PLANETS[i].speed*.28);
+      PLANETS.forEach((p,i)=>{
+        const orb=p.orbit*sc;
+        ctx.strokeStyle='rgba(255,255,255,.055)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.arc(cx,cy,orb,0,Math.PI*2);ctx.stroke();
+        const px=cx+Math.cos(state.current.planetAngles[i])*orb;
+        const py=cy+Math.sin(state.current.planetAngles[i])*orb;
+        const pr=p.r*sc*1.6;
+        const[rr,rg,rb]=h2r(p.color);
+        const pgrd=ctx.createRadialGradient(px-pr*.3,py-pr*.3,0,px,py,pr);
+        pgrd.addColorStop(0,'rgba(255,255,255,.6)');pgrd.addColorStop(.3,`rgb(${rr},${rg},${rb})`);pgrd.addColorStop(1,`rgba(${rr},${rg},${rb},.7)`);
+        ctx.fillStyle=pgrd;ctx.beginPath();ctx.arc(px,py,pr,0,Math.PI*2);ctx.fill();
+        if(p.ringColor){
+          ctx.save();ctx.translate(px,py);
+          ctx.strokeStyle=p.ringColor;ctx.lineWidth=2.5*sc;
+          ctx.beginPath();ctx.ellipse(0,0,pr*2.4,pr*.55,-.2,0,Math.PI*2);ctx.stroke();
+          ctx.restore();
+        }
+        if(p.isEarth){
+          ctx.strokeStyle='rgba(100,200,255,.6)';ctx.lineWidth=1;
+          ctx.beginPath();ctx.arc(px,py,pr+4*sc,0,Math.PI*2);ctx.stroke();
+        }
+        ctx.fillStyle='rgba(255,255,255,.75)';ctx.font=`${Math.max(9,10*sc)}px Cinzel,serif`;
+        ctx.textAlign='center';ctx.fillText(p.name,px,py+pr+13*sc);
+      });
+    }
+
+    function loop(ts){
+      const t=ts*.001;
+      if(!state.current.scene)return;
+      W=canvas.offsetWidth;H=canvas.offsetHeight;
+      ctx.clearRect(0,0,W,H);
+      const sc=state.current.scene;
+      if(sc==='cosmos'){
+        ctx.fillStyle='#020817';ctx.fillRect(0,0,W,H);
+        drawBg(t);
+        galaxyPts.forEach(g=>{g.rot+=g.rotSpeed||.0008;});
+        galaxyPts.forEach((g,i)=>drawGalaxy(g,state.current.hov===i,t));
+      }else if(sc==='milkyway'){
+        ctx.fillStyle='#010510';ctx.fillRect(0,0,W,H);
+        drawBg(t);drawMilkyWay(t);
+      }else if(sc==='solar'){
+        drawSolar(t);
+      }
+      raf.current=requestAnimationFrame(loop);
+    }
+    raf.current=requestAnimationFrame(loop);
+    return()=>{cancelAnimationFrame(raf.current);window.removeEventListener('resize',resize);};
+  },[galaxyPts,bgStars]);
+
+  const onMouseMove=useCallback(e=>{
+    if(state.current.scene!=='cosmos')return;
+    const rect=e.currentTarget.getBoundingClientRect();
+    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+    const W=rect.width,H=rect.height;
+    let found=null;
+    GALAXIES.forEach((g,i)=>{const dx=g.x*W-mx,dy=g.y*H-my;if(Math.sqrt(dx*dx+dy*dy)<g.r*1.4)found=i;});
+    state.current.hov=found;
+    e.currentTarget.style.cursor=found!==null?'pointer':'default';
+  },[]);
+
+  const onClick=useCallback(e=>{
+    const sc=state.current.scene;
+    const rect=e.currentTarget.getBoundingClientRect();
+    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+    if(sc==='cosmos'&&state.current.hov!==null){
+      onGalaxyClick(GALAXIES[state.current.hov]);
+    }
+    if(sc==='solar'){
+      const W=rect.width,H=rect.height;
+      const cx=W/2,cy=H/2;
+      const sc2=Math.min(W,H)/960;
+      let hit=null;
+      state.current.planetAngles.forEach((a,i)=>{
+        const orb=PLANETS[i].orbit*sc2;
+        const px=cx+Math.cos(a)*orb,py=cy+Math.sin(a)*orb;
+        const pr=PLANETS[i].r*sc2*1.6;
+        const dx=px-mx,dy=py-my;
+        if(Math.sqrt(dx*dx+dy*dy)<pr+10)hit=PLANETS[i];
+      });
+      if(hit)onPlanetClick(hit);
+    }
+  },[onGalaxyClick,onPlanetClick]);
+
+  return{ref,onMouseMove,onClick};
+}
+
+/* ══════════════ UNIVERSE EXPLORER ══════════════ */
+function UniverseExplorer({onBack}){
+  const[scene,setScene]=useState('cosmos');
+  const[selGalaxy,setSelGalaxy]=useState(null);
+  const[selPlanet,setSelPlanet]=useState(null);
+  const[selRegion,setSelRegion]=useState(null);
+  const[fading,setFading]=useState(false);
+
+  const doTransition=useCallback((fn)=>{
+    setFading(true);
+    setTimeout(()=>{fn();setFading(false);},500);
+  },[]);
+
+  const handleGalaxyClick=useCallback(g=>{
+    setSelGalaxy(g);
+    if(g.id==='milky'){doTransition(()=>setScene('milkyway'));}
+    else{doTransition(()=>setScene('milkyway'));}
+  },[doTransition]);
+
+  const handlePlanetClick=useCallback(p=>setSelPlanet(p),[]);
+  const{ref,onMouseMove,onClick}=useUniverseCanvas(scene,handleGalaxyClick,handlePlanetClick);
+
+  const sceneLabel={cosmos:'宇宙全览',milkyway:'银河系',solar:'太阳系'};
+
+  return(
+    <div style={{position:'relative',width:'100%',height:'100%',background:'#020817'}}>
+      {/* Canvas */}
+      <canvas ref={ref} style={{width:'100%',height:'100%',display:'block'}}
+        onMouseMove={onMouseMove} onClick={onClick}/>
+
+      {/* Fade overlay */}
+      <div style={{position:'absolute',inset:0,background:'#000',opacity:fading?1:0,pointerEvents:'none',transition:'opacity .5s',zIndex:50}}/>
+
+      {/* Top bar */}
+      <div style={{position:'absolute',top:0,left:0,right:0,padding:'16px 24px',display:'flex',alignItems:'center',gap:16,background:'linear-gradient(to bottom,rgba(2,8,23,.9),transparent)',zIndex:10}}>
+        <button className="btn" onClick={onBack} style={{color:'rgba(255,255,255,.5)',fontSize:12,background:'rgba(255,255,255,.06)',padding:'7px 16px',borderRadius:20,border:'1px solid rgba(255,255,255,.1)'}}>← 返回主页</button>
+        {scene!=='cosmos'&&<>
+          <span style={{color:'rgba(255,255,255,.25)',fontSize:12}}>›</span>
+          <span className="cinzel" style={{fontSize:11,letterSpacing:'.2em',color:'rgba(165,180,252,.8)',cursor:'pointer'}} onClick={()=>doTransition(()=>{setScene('cosmos');setSelGalaxy(null);})}>宇宙全览</span>
+        </>}
+        {(scene==='solar')&&<>
+          <span style={{color:'rgba(255,255,255,.25)',fontSize:12}}>›</span>
+          <span className="cinzel" style={{fontSize:11,letterSpacing:'.2em',color:'rgba(165,180,252,.8)',cursor:'pointer'}} onClick={()=>doTransition(()=>setScene('milkyway'))}>银河系</span>
+          <span style={{color:'rgba(255,255,255,.25)',fontSize:12}}>›</span>
+          <span className="cinzel" style={{fontSize:11,letterSpacing:'.2em',color:'rgba(252,211,77,.8)'}}>太阳系</span>
+        </>}
+        <div style={{flex:1}}/>
+        <div className="cinzel" style={{fontSize:11,letterSpacing:'.25em',color:'rgba(255,255,255,.3)',textTransform:'uppercase'}}>{sceneLabel[scene]}</div>
+      </div>
+
+      {/* Cosmos hint */}
+      {scene==='cosmos'&&!fading&&(
+        <div style={{position:'absolute',bottom:40,left:'50%',transform:'translateX(-50%)',textAlign:'center',animation:'fadeIn .8s ease',pointerEvents:'none'}}>
+          <div className="cinzel" style={{fontSize:11,letterSpacing:'.35em',color:'rgba(255,255,255,.4)',marginBottom:8,textTransform:'uppercase'}}>点击任意星系探索</div>
+          <div style={{width:40,height:1,background:'rgba(255,255,255,.15)',margin:'0 auto'}}/>
+        </div>
+      )}
+
+      {/* Milky Way overlay labels */}
+      {scene==='milkyway'&&!fading&&(
+        <div style={{position:'absolute',inset:0,pointerEvents:'none'}}>
+          {MW_SPOTS.map(sp=>{
+            const cx=window.innerWidth/2,cy=window.innerHeight/2;
+            const scale=Math.min(window.innerWidth,window.innerHeight)/640;
+            const sx=cx+sp.x*scale,sy=cy+sp.y*scale*.62;
+            return(
+              <div key={sp.id} onClick={()=>{
+                if(sp.isSolar){doTransition(()=>setScene('solar'));}
+                else setSelRegion(sp);
+              }} style={{position:'absolute',left:sx,top:sy,transform:'translate(-50%,-50%)',pointerEvents:'auto',cursor:'pointer',zIndex:20}}
+              onMouseEnter={e=>e.currentTarget.querySelector('.dot').style.transform='scale(1.5)'}
+              onMouseLeave={e=>e.currentTarget.querySelector('.dot').style.transform='scale(1)'}>
+                <div className="dot" style={{width:sp.r*2,height:sp.r*2,borderRadius:'50%',
+                  background:sp.youAreHere?'rgba(96,165,250,.15)':sp.isSolar?'rgba(252,211,77,.2)':'rgba(255,255,255,.08)',
+                  border:`1.5px solid ${sp.color}`,boxShadow:`0 0 12px ${sp.color}88`,
+                  display:'flex',alignItems:'center',justifyContent:'center',transition:'transform .2s',
+                  animation:sp.youAreHere||sp.isSolar?'pulse 2s infinite':'none',
+                }}>
+                  {sp.youAreHere&&<span style={{fontSize:7,color:'#60a5fa'}}>★</span>}
+                </div>
+                <div className="cinzel" style={{position:'absolute',top:'100%',left:'50%',transform:'translateX(-50%)',
+                  marginTop:6,fontSize:10,color:sp.color,whiteSpace:'nowrap',letterSpacing:'.12em',
+                  textShadow:`0 0 12px ${sp.color}`,fontWeight:sp.isSolar?700:400}}>
+                  {sp.name}{sp.youAreHere&&<span style={{color:'#60a5fa',marginLeft:4}}>▸ 你在这里</span>}
+                </div>
+              </div>
+            );
+          })}
+          <div className="cinzel" style={{position:'absolute',bottom:40,left:'50%',transform:'translateX(-50%)',fontSize:11,letterSpacing:'.25em',color:'rgba(255,255,255,.35)',textTransform:'uppercase',pointerEvents:'none'}}>
+            点击区域了解更多 · 点击「探索太阳系」进入
+          </div>
+        </div>
+      )}
+
+      {/* Solar hint */}
+      {scene==='solar'&&!selPlanet&&!fading&&(
+        <div style={{position:'absolute',bottom:40,left:'50%',transform:'translateX(-50%)',pointerEvents:'none',textAlign:'center'}}>
+          <div className="cinzel" style={{fontSize:11,letterSpacing:'.25em',color:'rgba(255,255,255,.35)',textTransform:'uppercase'}}>点击行星查看详情</div>
+        </div>
+      )}
+
+      {/* Galaxy info popup (non-milky) */}
+      {selGalaxy&&selGalaxy.id!=='milky'&&scene==='cosmos'&&(
+        <div style={{position:'absolute',bottom:60,left:'50%',transform:'translateX(-50%)',background:'rgba(2,8,23,.95)',border:'1px solid rgba(165,180,252,.25)',borderRadius:16,padding:'20px 28px',maxWidth:340,textAlign:'center',animation:'fadeIn .3s ease',backdropFilter:'blur(12px)'}}>
+          <div className="cinzel" style={{fontSize:14,color:'#a5b4fc',marginBottom:8}}>{selGalaxy.name}</div>
+          <div className="noto" style={{fontSize:13,color:'rgba(255,255,255,.6)',lineHeight:1.7,marginBottom:14}}>{selGalaxy.info}</div>
+          <button className="btn" onClick={()=>setSelGalaxy(null)} style={{fontSize:11,color:'rgba(255,255,255,.4)',background:'rgba(255,255,255,.06)',padding:'5px 14px',borderRadius:12,border:'1px solid rgba(255,255,255,.1)'}}>关闭</button>
+        </div>
+      )}
+
+      {/* MW Region popup */}
+      {selRegion&&(
+        <div style={{position:'absolute',bottom:60,left:'50%',transform:'translateX(-50%)',background:'rgba(1,5,16,.97)',border:`1px solid ${selRegion.color}40`,borderRadius:16,padding:'20px 28px',maxWidth:380,textAlign:'center',animation:'fadeIn .3s ease',backdropFilter:'blur(12px)',zIndex:30}}>
+          <div className="cinzel" style={{fontSize:14,color:selRegion.color,marginBottom:8}}>{selRegion.name}</div>
+          <div className="noto" style={{fontSize:13,color:'rgba(255,255,255,.65)',lineHeight:1.75,marginBottom:14}}>{selRegion.desc}</div>
+          <button className="btn" onClick={()=>setSelRegion(null)} style={{fontSize:11,color:'rgba(255,255,255,.4)',background:'rgba(255,255,255,.06)',padding:'5px 14px',borderRadius:12,border:'1px solid rgba(255,255,255,.1)'}}>关闭</button>
+        </div>
+      )}
+
+      {/* Planet info panel */}
+      {selPlanet&&(
+        <div style={{position:'absolute',bottom:0,left:0,right:0,background:'linear-gradient(to top,rgba(2,8,23,.98),rgba(2,8,23,.88))',borderTop:'1px solid rgba(255,255,255,.08)',padding:'24px 32px 32px',animation:'fadeIn .35s ease',backdropFilter:'blur(16px)',zIndex:40}}>
+          <button className="btn" onClick={()=>setSelPlanet(null)} style={{position:'absolute',top:16,right:20,color:'rgba(255,255,255,.4)',background:'rgba(255,255,255,.06)',width:32,height:32,borderRadius:'50%',fontSize:16,display:'flex',alignItems:'center',justifyContent:'center'}}>×</button>
+          <div style={{display:'flex',gap:24,alignItems:'flex-start',maxWidth:700,margin:'0 auto',flexWrap:'wrap'}}>
+            <div style={{width:48,height:48,borderRadius:'50%',background:selPlanet.color,boxShadow:`0 0 24px ${selPlanet.color}80`,flexShrink:0,marginTop:4}}/>
+            <div style={{flex:1}}>
+              <div className="cinzel" style={{fontSize:20,fontWeight:700,color:'#fff',marginBottom:12}}>{selPlanet.name}</div>
+              <div style={{display:'flex',gap:10,flexWrap:'wrap',marginBottom:12}}>
+                {Object.entries(selPlanet.facts).map(([k,v])=>(
+                  <div key={k} style={{background:'rgba(255,255,255,.05)',borderRadius:10,padding:'6px 12px',border:'1px solid rgba(255,255,255,.08)'}}>
+                    <div className="cinzel" style={{fontSize:9,letterSpacing:'.2em',color:'rgba(255,255,255,.35)',marginBottom:3,textTransform:'uppercase'}}>{k}</div>
+                    <div className="noto" style={{fontSize:12,color:'rgba(255,255,255,.8)'}}>{v}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="noto" style={{fontSize:13,color:'rgba(255,255,255,.5)',lineHeight:1.7}}>{selPlanet.facts.特点}</div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ══════════════ GEOLOGY EXPLORER ══════════════ */
+function GeologyExplorer({onBack}){
+  const[exploded,setExploded]=useState(false);
+  const[selected,setSelected]=useState(null);
+  const[hovId,setHovId]=useState(null);
+  const sizes=[1,.875,.74,.58,.4,.24];
+  const BASE=165;
+
+  return(
+    <div style={{position:'relative',width:'100%',height:'100%',background:'linear-gradient(135deg,#0c0500,#130800,#0c0500)',overflow:'hidden',display:'flex',flexDirection:'column'}}>
+      {/* Bg texture */}
+      <div style={{position:'absolute',inset:0,backgroundImage:'repeating-linear-gradient(0deg,transparent,transparent 56px,rgba(180,83,9,.04) 56px,rgba(180,83,9,.04) 57px)',pointerEvents:'none'}}/>
+      <div style={{position:'absolute',width:600,height:600,borderRadius:'50%',background:'radial-gradient(circle,rgba(234,88,12,.06),transparent 70%)',top:'10%',right:'5%',pointerEvents:'none',animation:'breathe 8s ease-in-out infinite'}}/>
+
+      {/* Top */}
+      <div style={{padding:'16px 24px',display:'flex',alignItems:'center',gap:16,background:'linear-gradient(to bottom,rgba(12,5,0,.9),transparent)',flexShrink:0,zIndex:10}}>
+        <button className="btn" onClick={onBack} style={{color:'rgba(255,255,255,.5)',fontSize:12,background:'rgba(255,255,255,.06)',padding:'7px 16px',borderRadius:20,border:'1px solid rgba(255,255,255,.1)'}}>← 返回主页</button>
+        <div style={{flex:1}}/>
+        <div className="cinzel" style={{fontSize:11,letterSpacing:'.25em',color:'rgba(249,115,22,.7)',textTransform:'uppercase'}}>地球地质探索</div>
+      </div>
+
+      {/* Main content */}
+      <div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',position:'relative',overflow:'hidden'}}>
+
+        {/* Earth SVG */}
+        <div style={{position:'relative',width:'100%',height:'100%',display:'flex',alignItems:'center',justifyContent:'center'}}>
+          <svg width="100%" height="100%" style={{position:'absolute',inset:0}} viewBox={`0 0 ${window.innerWidth} ${window.innerHeight}`}
+            overflow="visible">
+            <defs>
+              {GEO.map((l,i)=><radialGradient key={i} id={`lg${i}`} cx="35%" cy="35%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity=".35"/>
+                <stop offset="100%" stopColor={l.color} stopOpacity="1"/>
+              </radialGradient>)}
+            </defs>
+            <g transform={`translate(${window.innerWidth/2},${window.innerHeight/2})`}>
+              {[...GEO].reverse().map((layer,ri)=>{
+                const i=GEO.length-1-ri;
+                const r=sizes[i]*BASE;
+                const offset=exploded?SCATTER[i]:{tx:0,ty:0,rx:0};
+                const isHov=hovId===i;
+                return(
+                  <g key={i}
+                    style={{transform:`translate(${offset.tx}px,${offset.ty}px) rotate(${offset.rx}deg)`,transition:`transform ${.6+i*.08}s cubic-bezier(.34,1.4,.64,1)`,cursor:'pointer'}}
+                    onClick={()=>setSelected(selected?.name===layer.name?null:layer)}
+                    onMouseEnter={()=>setHovId(i)} onMouseLeave={()=>setHovId(null)}>
+                    <circle cx="0" cy="0" r={r}
+                      fill={`url(#lg${i})`}
+                      stroke={isHov?layer.border:'rgba(0,0,0,.3)'}
+                      strokeWidth={isHov?2.5:1}
+                      style={{filter:isHov?`drop-shadow(0 0 16px ${layer.color}88)`:selected?.name===layer.name?`drop-shadow(0 0 20px ${layer.color}aa)`:exploded?`drop-shadow(0 0 10px ${layer.color}55)`:'none',transition:'filter .3s'}}/>
+                    {exploded&&<>
+                      <text y={-r-16} textAnchor="middle" fill="white" fontSize="13"
+                        fontFamily="Cinzel,serif" style={{filter:'drop-shadow(0 2px 4px rgba(0,0,0,.8))'}}>
+                        {layer.name}
+                      </text>
+                      <text y={-r-3} textAnchor="middle" fill={layer.border} fontSize="10"
+                        fontFamily="Noto Sans SC,sans-serif" style={{filter:'drop-shadow(0 1px 3px rgba(0,0,0,.8))'}}>
+                        {layer.depth}
+                      </text>
+                    </>}
+                    {!exploded&&i===0&&(
+                      <text textAnchor="middle" dominantBaseline="middle" fill="rgba(255,255,255,.15)"
+                        fontSize="11" fontFamily="Cinzel,serif" letterSpacing="2">点击分解探索</text>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+          </svg>
+        </div>
+
+        {/* Control button */}
+        <div style={{position:'absolute',bottom:selected?260:40,left:'50%',transform:'translateX(-50%)',display:'flex',gap:12,transition:'bottom .4s ease',zIndex:20}}>
+          <button className="btn" onClick={()=>{setExploded(v=>!v);setSelected(null);}}
+            style={{padding:'12px 32px',borderRadius:28,fontSize:13,letterSpacing:'.15em',fontWeight:600,
+              background:exploded?'linear-gradient(135deg,#166534,#065f46)':'linear-gradient(135deg,#c2410c,#b45309)',
+              color:'#fff',boxShadow:exploded?'0 4px 20px rgba(22,101,52,.5)':'0 4px 20px rgba(194,65,12,.5)',
+              border:'none',textTransform:'uppercase'}}>
+            {exploded?'🔄 重新组合':'💥 分解地球'}
+          </button>
+          {exploded&&<div className="noto" style={{display:'flex',alignItems:'center',fontSize:12,color:'rgba(255,255,255,.4)',letterSpacing:'.05em'}}>点击各层查看详情</div>}
+        </div>
+
+        {/* Layer detail panel */}
+        {selected&&(
+          <div style={{position:'absolute',bottom:0,left:0,right:0,background:'linear-gradient(to top,rgba(12,5,0,.99),rgba(12,5,0,.92))',borderTop:`1px solid ${selected.border}40`,padding:'22px 28px 28px',animation:'fadeIn .35s ease',backdropFilter:'blur(16px)',zIndex:30}}>
+            <button className="btn" onClick={()=>setSelected(null)} style={{position:'absolute',top:14,right:18,color:'rgba(255,255,255,.4)',background:'rgba(255,255,255,.06)',width:30,height:30,borderRadius:'50%',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center'}}>×</button>
+            <div style={{maxWidth:860,margin:'0 auto',display:'flex',gap:20,alignItems:'flex-start',flexWrap:'wrap'}}>
+              <div style={{width:52,height:52,borderRadius:12,background:`linear-gradient(135deg,${selected.color},${selected.border})`,
+                boxShadow:`0 0 24px ${selected.color}80`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:26,flexShrink:0}}>
+                {selected.emoji}
+              </div>
+              <div style={{flex:1,minWidth:220}}>
+                <div style={{display:'flex',alignItems:'baseline',gap:12,marginBottom:10,flexWrap:'wrap'}}>
+                  <div className="cinzel" style={{fontSize:18,fontWeight:700,color:'#fff'}}>{selected.name}</div>
+                  <div style={{display:'flex',gap:8}}>
+                    {[['深度',selected.depth],['温度',selected.temp],['成分',selected.comp]].map(([k,v])=>(
+                      <span key={k} className="noto" style={{fontSize:11,color:'rgba(255,255,255,.45)',background:'rgba(255,255,255,.05)',
+                        padding:'2px 9px',borderRadius:8,border:'1px solid rgba(255,255,255,.08)'}}>
+                        <span style={{color:selected.border,marginRight:4}}>{k}</span>{v}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="noto" style={{fontSize:13.5,color:'rgba(255,255,255,.65)',lineHeight:1.8}}>{selected.desc}</div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════ MENU ══════════════ */
+function Menu({onEnter}){
+  const[hov,setHov]=useState(null);
+  const stars=useMemo(()=>makeStars(180),[]);
+  const t=useRef(0);
+  const ref=useRef(null);
+  useEffect(()=>{
+    let id;
+    function loop(ts){
+      t.current=ts*.001;
+      const c=ref.current;if(!c)return;
+      const ctx=c.getContext('2d');
+      const W=c.offsetWidth,H=c.offsetHeight;
+      c.width=W*(window.devicePixelRatio||1);c.height=H*(window.devicePixelRatio||1);
+      ctx.scale(window.devicePixelRatio||1,window.devicePixelRatio||1);
+      ctx.fillStyle='#020817';ctx.fillRect(0,0,W,H);
+      stars.forEach(s=>{
+        const a=s.b*(0.4+Math.sin(t.current*s.ts+s.tw)*.32);
+        ctx.fillStyle=`rgba(255,255,255,${a})`;
+        ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.s,0,Math.PI*2);ctx.fill();
+      });
+      id=requestAnimationFrame(loop);
+    }
+    id=requestAnimationFrame(loop);
+    return()=>cancelAnimationFrame(id);
+  },[stars]);
+
+  const cards=[
+    {key:'universe',icon:'🌌',title:'宇宙探索',sub:'Universe Explorer',desc:'从宇宙全景出发，点击星系飞入银河，探索太阳系八大行星',color:'#a5b4fc',bg:'linear-gradient(135deg,#1e1b4b,#1e3a8a)',glow:'#818cf8'},
+    {key:'geology',icon:'🌍',title:'地质探索',sub:'Geology Explorer',desc:'点击分解地球，探索从大气层到内核的六大圈层结构',color:'#fb923c',bg:'linear-gradient(135deg,#431407,#78350f)',glow:'#f97316'},
+  ];
+
+  return(
+    <div style={{position:'relative',width:'100%',height:'100%',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
+      <canvas ref={ref} style={{position:'absolute',inset:0,width:'100%',height:'100%'}}/>
+      <div style={{position:'relative',zIndex:1,textAlign:'center',padding:'0 20px',animation:'fadeIn .8s ease'}}>
+        <div className="cinzel" style={{fontSize:11,letterSpacing:'.45em',color:'rgba(165,180,252,.6)',marginBottom:16,textTransform:'uppercase'}}>Interactive Science Explorer</div>
+        <h1 className="cinzel" style={{fontSize:'clamp(32px,5vw,64px)',fontWeight:900,lineHeight:1.1,marginBottom:14,
+          background:'linear-gradient(135deg,#e0e7ff 0%,#a5b4fc 40%,#fb923c 80%,#fcd34d 100%)',
+          WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',backgroundClip:'text'}}>
+          宇宙与地质
+        </h1>
+        <p className="noto" style={{fontSize:15,color:'rgba(255,255,255,.4)',marginBottom:48,letterSpacing:'.05em'}}>选择你想要探索的世界</p>
+        <div style={{display:'flex',gap:20,justifyContent:'center',flexWrap:'wrap'}}>
+          {cards.map(c=>(
+            <div key={c.key} onClick={()=>onEnter(c.key)}
+              onMouseEnter={()=>setHov(c.key)} onMouseLeave={()=>setHov(null)}
+              style={{width:220,padding:'32px 24px',borderRadius:20,cursor:'pointer',
+                background:c.bg,border:`1px solid ${hov===c.key?c.glow+'80':'rgba(255,255,255,.06)'}`,
+                boxShadow:hov===c.key?`0 20px 60px ${c.glow}40,0 0 0 1px ${c.glow}30`:'0 8px 32px rgba(0,0,0,.5)',
+                transform:hov===c.key?'translateY(-8px) scale(1.03)':'translateY(0) scale(1)',
+                transition:'all .3s cubic-bezier(.22,1,.36,1)',textAlign:'center',
+                animation:`flyIn .5s ${c.key==='geology'?.15:0}s both ease-out`,
+              }}>
+              <div style={{fontSize:48,marginBottom:14,filter:hov===c.key?`drop-shadow(0 0 16px ${c.glow})`:'none',transition:'filter .3s',display:'inline-block',animation:hov===c.key?'pulse 1.5s infinite':''}}>{c.icon}</div>
+              <div className="cinzel" style={{fontSize:18,fontWeight:700,color:'#fff',marginBottom:4}}>{c.title}</div>
+              <div className="cinzel" style={{fontSize:10,letterSpacing:'.2em',color:c.color,marginBottom:12,textTransform:'uppercase'}}>{c.sub}</div>
+              <div className="noto" style={{fontSize:12,color:'rgba(255,255,255,.5)',lineHeight:1.7}}>{c.desc}</div>
+              <div style={{marginTop:20,padding:'8px 20px',borderRadius:20,border:`1px solid ${c.color}60`,color:c.color,fontSize:12,fontFamily:'Cinzel,serif',letterSpacing:'.15em',
+                background:hov===c.key?`${c.glow}20`:'transparent',transition:'background .2s'}}>
+                进入探索 →
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════ APP ══════════════ */
+function App(){
+  const[view,setView]=useState('menu');
+  return(
+    <div style={{width:'100vw',height:'100vh',overflow:'hidden'}}>
+      {view==='menu'&&<Menu onEnter={setView}/>}
+      {view==='universe'&&<UniverseExplorer onBack={()=>setView('menu')}/>}
+      {view==='geology'&&<GeologyExplorer onBack={()=>setView('menu')}/>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
